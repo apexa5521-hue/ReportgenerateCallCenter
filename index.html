@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تقرير جودة كول سنتر — أبكس كير</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --purple:#6B3FA0;--purple-light:#EDE7F6;--purple-mid:#9B59B6;
+  --red:#C62828;--red-light:#FFEBEE;
+  --amber:#E65100;--amber-light:#FFF3E0;
+  --green:#2E7D32;--green-light:#E8F5E9;
+  --gray:#F5F5F5;--border:#E0E0E0;--dark:#212121;--mid:#555;
+}
+body{font-family:Arial,sans-serif;background:#F4F0FA;color:var(--dark);direction:rtl;min-height:100vh}
+@media print{
+  .rpt-header{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  th{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .bw,.bv,.bo{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  @page{size:A4;margin:14mm 12mm}
+
+  body{background:#fff}
+  .no-print{display:none!important}
+  .page-break{page-break-before:always}
+  .card{box-shadow:none!important;border:1px solid #ddd}
+}
+
+/* ── شاشة الرفع ── */
+#upload-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:24px}
+.upload-card{background:#fff;border-radius:16px;padding:40px 36px;max-width:520px;width:100%;text-align:center;box-shadow:0 4px 24px rgba(107,63,160,.12)}
+.upload-logo{width:56px;height:56px;background:var(--purple);border-radius:14px;display:flex;align-items:center;justify-content:center;margin:0 auto 20px;font-size:26px;color:#fff}
+.upload-card h1{font-size:20px;color:var(--purple);margin-bottom:6px}
+.upload-card p{font-size:13px;color:var(--mid);margin-bottom:28px;line-height:1.7}
+.drop-zone{border:2px dashed var(--purple-mid);border-radius:12px;padding:36px 20px;cursor:pointer;transition:all .2s;background:var(--purple-light);margin-bottom:16px}
+.drop-zone:hover,.drop-zone.drag{border-color:var(--purple);background:#E0D0F8}
+.drop-zone input{display:none}
+.drop-icon{font-size:36px;margin-bottom:10px}
+.drop-zone p{font-size:13px;color:var(--mid)}
+.drop-zone strong{color:var(--purple)}
+.btn-primary{background:var(--purple);color:#fff;border:none;border-radius:8px;padding:12px 28px;font-size:14px;font-weight:700;cursor:pointer;font-family:Arial;transition:background .2s;width:100%}
+.btn-primary:hover{background:#5A3490}
+.btn-primary:disabled{background:#AAA;cursor:not-allowed}
+.sample-hint{font-size:11px;color:#AAA;margin-top:14px;line-height:1.6}
+.col-map{text-align:right;margin-bottom:20px;display:none}
+.col-map h3{font-size:13px;font-weight:700;color:var(--purple);margin-bottom:8px}
+.col-map select{width:100%;margin-bottom:6px;border:1px solid var(--border);border-radius:6px;padding:7px 10px;font-size:12px;font-family:Arial;direction:rtl}
+.col-map label{font-size:12px;color:var(--mid);display:block;margin-bottom:2px}
+.err-msg{background:var(--red-light);border:1px solid #FFCDD2;border-radius:8px;padding:10px 14px;color:var(--red);font-size:13px;margin-top:10px;display:none}
+
+/* ── التقرير ── */
+#report-screen{display:none;padding:16px}
+.report-wrap{max-width:960px;margin:0 auto}
+.rpt-header{background:linear-gradient(135deg,var(--purple) 0%,var(--purple-mid) 100%);color:#fff;border-radius:14px;padding:28px 32px;margin-bottom:20px}
+.rpt-header h1{font-size:24px;font-weight:700;margin-bottom:4px}
+.rpt-header .sub{font-size:13px;opacity:.85}
+.rpt-header .meta{font-size:12px;opacity:.7;margin-top:6px}
+.action-bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+.btn-action{border:1.5px solid var(--purple);color:var(--purple);background:#fff;border-radius:8px;padding:8px 18px;font-size:13px;font-weight:700;cursor:pointer;font-family:Arial;transition:all .2s}
+.btn-action:hover{background:var(--purple-light)}
+.btn-action.filled{background:var(--purple);color:#fff}
+.btn-action.filled:hover{background:#5A3490}
+.kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+.kpi{background:#fff;border-radius:10px;padding:16px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.kpi .kv{font-size:28px;font-weight:700;margin-bottom:4px}
+.kpi .kl{font-size:11px;color:var(--mid)}
+.kpi.red .kv{color:var(--red)}
+.kpi.purple .kv{color:var(--purple)}
+.kpi.amber .kv{color:var(--amber)}
+.kpi.green .kv{color:var(--green)}
+.card{background:#fff;border-radius:12px;padding:20px 22px;margin-bottom:16px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.card-title{font-size:15px;font-weight:700;color:var(--purple);border-bottom:2px solid var(--purple);padding-bottom:6px;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.card-title span.num{background:var(--purple);color:#fff;border-radius:50%;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:var(--purple);color:#fff;padding:9px 11px;text-align:right;font-weight:600;font-size:12px}
+td{padding:8px 11px;border-bottom:1px solid #EEE;vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#FAF6FF}
+.badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap}
+.bw{background:var(--red-light);color:var(--red)}
+.bv{background:var(--amber-light);color:var(--amber)}
+.bo{background:var(--green-light);color:var(--green)}
+.num-red{color:var(--red);font-weight:700}
+.num-amber{color:var(--amber);font-weight:700}
+.num-green{color:var(--green);font-weight:700}
+.undoc{color:var(--red);font-weight:700}
+.bar-row{display:flex;align-items:center;gap:10px;margin-bottom:9px;font-size:13px}
+.bar-lbl{width:270px;flex-shrink:0}
+.bar-track{flex:1;background:#EEE;border-radius:4px;height:9px;overflow:hidden}
+.bar-fill{height:100%;border-radius:4px}
+.bar-num{min-width:28px;font-weight:700;font-size:13px;text-align:center}
+.bar-pct{min-width:44px;color:#888;font-size:12px}
+.alert-box{border-radius:8px;padding:12px 14px;margin-bottom:14px;font-size:13px;line-height:1.8}
+.alert-amber{background:var(--amber-light);border-right:4px solid var(--amber);color:#3E1F00}
+.alert-blue{background:#E3F2FD;border-right:4px solid #1565C0;color:#0D2137}
+.striped tr:nth-child(even) td{background:#FAF6FF}
+.emp-name{font-weight:700}
+.period-badge{background:var(--purple-light);color:var(--purple);border-radius:6px;padding:2px 8px;font-size:11px;font-weight:700;margin-right:6px}
+@media(max-width:600px){.kpi-grid{grid-template-columns:repeat(2,1fr)}.bar-lbl{width:130px;font-size:12px}table{font-size:12px}th,td{padding:6px 8px}}
+</style>
+</head>
+<body>
+
+<!-- ── شاشة الرفع ── -->
+<div id="upload-screen">
+<div class="upload-card">
+  <div class="upload-logo">&#9998;</div>
+  <h1>تقرير جودة كول سنتر</h1>
+  <p>ارفع ملف Excel أو CSV أو PDF من سجل المخالفات لتوليد التقرير تلقائياً</p>
+
+  <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+    <div class="drop-icon">&#128196;</div>
+    <p class="drop-main-text"><strong>انقر لاختيار الملف</strong> أو اسحبه وأفلته هنا</p>
+    <p style="margin-top:6px;font-size:12px">.xlsx &nbsp; .xls &nbsp; .csv &nbsp; .pdf</p>
+    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv,.pdf">
+  </div>
+
+  <!-- ربط الأعمدة -->
+  <div class="col-map" id="colMap">
+    <h3>حدد الأعمدة المقابلة في ملفك</h3>
+    <div id="colMapFields"></div>
+  </div>
+
+  <button class="btn-primary" id="generateBtn" onclick="generateReport()" disabled>توليد التقرير</button>
+  <div class="err-msg" id="errMsg"></div>
+
+  <div class="sample-hint">
+    الأعمدة المتوقعة في الملف:<br>
+    التاريخ — الموظفة — المعيار — خصم النقاط — رقم المخالفة — رابط الصورة — ملاحظات
+  </div>
+</div>
+</div>
+
+<!-- ── شاشة التقرير ── -->
+<div id="report-screen">
+<div class="report-wrap">
+
+  <div class="rpt-header">
+    <div class="sub">عيادات أبكس كير — كول سنتر</div>
+    <h1>تقرير جودة خدمة العملاء</h1>
+    <div class="meta" id="reportMeta"></div>
+  </div>
+
+  <div class="action-bar no-print">
+    <button class="btn-action filled" onclick="exportPDF()">تصدير PDF</button>
+    <button class="btn-action" onclick="window.print()">طباعة</button>
+    <button class="btn-action" onclick="resetReport()">رفع ملف جديد</button>
+    <button class="btn-action" onclick="toggleDuplicates()">عرض / إخفاء التكرارات</button>
+  </div>
+
+  <div class="kpi-grid" id="kpiGrid"></div>
+  <div id="alertsSection"></div>
+  <div id="discSection"></div>
+  <div id="detailSection"></div>
+  <div id="critSection"></div>
+  <div id="dupSection" style="display:none"></div>
+
+</div>
+</div>
+
+<script>
+// ── ثوابت الأعمدة المتوقعة ────────────────────────────────────────
+const COL_ALIASES = {
+  date:     ["التاريخ","تاريخ","date","Date","DATE"],
+  emp:      ["الموظفة","اسم الموظفة","موظفة","employee","emp"],
+  criterion:["المعيار","معيار","criterion","Criterion","المعیار"],
+  deducted: ["خصم النقاط","الخصم","خصم","deducted","نقاط الخصم","خصم النقاط"],
+  viol_num: ["رقم المخالفة","رقم","viol_num","violation_number","المخالفة"],
+  img:      ["رابط الصورة","رابط","صورة","image","link","عرض المرفق"],
+  notes:    ["ملاحظات","notes","ملاحظة","note"],
+};
+
+let rawData = [];
+let headers = [];
+let colMapping = {};
+let duplicatesVisible = false;
+
+// ── Drag & Drop ───────────────────────────────────────────────────
+const dz = document.getElementById("dropZone");
+dz.addEventListener("dragover",  e => { e.preventDefault(); dz.classList.add("drag"); });
+dz.addEventListener("dragleave", () => dz.classList.remove("drag"));
+dz.addEventListener("drop", e => {
+  e.preventDefault(); dz.classList.remove("drag");
+  const f = e.dataTransfer.files[0];
+  if (f) processFile(f);
+});
+document.getElementById("fileInput").addEventListener("change", e => {
+  if (e.target.files[0]) processFile(e.target.files[0]);
+});
+
+// ── قراءة الملف (Excel / CSV / PDF) ─────────────────────────────
+function processFile(file) {
+  const err = document.getElementById("errMsg");
+  err.style.display = "none";
+  const ext = file.name.split(".").pop().toLowerCase();
+
+  if (ext === "pdf") {
+    processPDF(file);
+  } else {
+    processExcelCSV(file);
+  }
+}
+
+// ── Excel / CSV ───────────────────────────────────────────────────
+function processExcelCSV(file) {
+  const err = document.getElementById("errMsg");
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const wb = XLSX.read(e.target.result, { type:"binary", cellDates:true });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const json = XLSX.utils.sheet_to_json(ws, { header:1, defval:"" });
+      if (json.length < 2) throw new Error("الملف فارغ أو لا يحتوي على بيانات");
+      headers = json[0].map(h => String(h).trim());
+      rawData = json.slice(1).filter(r => r.some(c => c !== ""));
+      autoMapAndProceed();
+    } catch(ex) {
+      err.textContent = "خطأ في قراءة الملف: " + ex.message;
+      err.style.display = "block";
+    }
+  };
+  reader.readAsBinaryString(file);
+}
+
+// ── PDF — يحلَّل محلياً بـ pdf.js بدون API ───────────────────────
+function processPDF(file) {
+  const err = document.getElementById("errMsg");
+  const btn = document.getElementById("generateBtn");
+  const dz  = document.getElementById("dropZone");
+
+  dz.querySelector(".drop-main-text").innerHTML =
+    "<strong>جارٍ استخراج البيانات من PDF...</strong>";
+  btn.disabled = true;
+  err.style.display = "none";
+
+  const reader = new FileReader();
+  reader.onload = async function(e) {
+    try {
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+      const pdf = await pdfjsLib.getDocument({ data: e.target.result }).promise;
+
+      // جمع كل الكلمات من كل الصفحات مع إحداثياتها
+      let allWords = [];
+      for (let p = 1; p <= pdf.numPages; p++) {
+        const page     = await pdf.getPage(p);
+        const vp       = page.getViewport({ scale: 1 });
+        const content  = await page.getTextContent({ includeMarkedContent: false });
+
+        content.items.forEach(item => {
+          if (!item.str || !item.str.trim()) return;
+          // transform: [a,b,c,d,x,y] — x=left, y=bottom-from-top-in-pdf-coords
+          const x   = item.transform[4];
+          const y   = vp.height - item.transform[5]; // flip: 0=top
+          allWords.push({ x, y, str: item.str.trim() });
+        });
+      }
+
+      const records = parsePDFWords(allWords);
+      if (!records.length) throw new Error("لم يُعثر على بيانات مخالفات في الملف");
+
+      headers    = ["التاريخ","الموظفة","المعيار","خصم النقاط","رقم المخالفة","رابط الصورة","ملاحظات"];
+      rawData    = records.map(r => [
+        r.date, r.emp, r.criterion,
+        r.deducted, r.viol_num,
+        r.img ? "عرض المرفق" : "",
+        r.notes
+      ]);
+      colMapping = { date:0, emp:1, criterion:2, deducted:3, viol_num:4, img:5, notes:6 };
+
+      dz.querySelector(".drop-main-text").innerHTML =
+        `<strong>تم استخراج ${records.length} سجل من الـ PDF</strong>`;
+      btn.disabled = false;
+
+    } catch(ex) {
+      err.textContent = "خطأ في قراءة الـ PDF: " + ex.message;
+      err.style.display = "block";
+      dz.querySelector(".drop-main-text").innerHTML =
+        "<strong>انقر لاختيار الملف</strong> أو اسحبه وأفلته هنا";
+      btn.disabled = false;
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// ── تحويل أحرف العربية المقلوبة ────────────────────────────────
+function fixArabic(s) {
+  s = s.replace(/&quot;/g,'"').replace(/&amp;/g,'&');
+  // تحقق من وجود Arabic Presentation Forms
+  let hasPres = false;
+  for (let i = 0; i < s.length; i++) {
+    const cp = s.charCodeAt(i);
+    if ((cp >= 0xFB50 && cp <= 0xFDFF) || (cp >= 0xFE70 && cp <= 0xFEFF)) {
+      hasPres = true; break;
+    }
+  }
+  if (!hasPres) return s; // أرقام وتواريخ — اتركها
+
+  // حوّل presentation forms لـ standard Arabic ثم اعكس الترتيب
+  let out = "";
+  for (let i = 0; i < s.length; i++) {
+    const cp = s.charCodeAt(i);
+    if ((cp >= 0xFB50 && cp <= 0xFDFF) || (cp >= 0xFE70 && cp <= 0xFEFF)) {
+      // استخدم جدول التحويل المحلي
+      out += PRES_MAP[cp] || s[i];
+    } else {
+      out += s[i];
+    }
+  }
+  return out.split("").reverse().join("");
+}
+
+// جدول تحويل مبسط — أشكال التقديم العربية للأحرف الأساسية
+const PRES_MAP = (() => {
+  const m = {};
+  const pairs = [
+    [0xFE8D,0x627],[0xFE8E,0x627],[0xFE8F,0x628],[0xFE90,0x628],[0xFE91,0x628],[0xFE92,0x628],
+    [0xFE93,0x629],[0xFE94,0x629],[0xFE95,0x62A],[0xFE96,0x62A],[0xFE97,0x62A],[0xFE98,0x62A],
+    [0xFE99,0x62B],[0xFE9A,0x62B],[0xFE9B,0x62B],[0xFE9C,0x62B],[0xFE9D,0x62C],[0xFE9E,0x62C],
+    [0xFE9F,0x62C],[0xFEA0,0x62C],[0xFEA1,0x62D],[0xFEA2,0x62D],[0xFEA3,0x62D],[0xFEA4,0x62D],
+    [0xFEA5,0x62E],[0xFEA6,0x62E],[0xFEA7,0x62E],[0xFEA8,0x62E],[0xFEA9,0x62F],[0xFEAA,0x62F],
+    [0xFEAB,0x630],[0xFEAC,0x630],[0xFEAD,0x631],[0xFEAE,0x631],[0xFEAF,0x632],[0xFEB0,0x632],
+    [0xFEB1,0x633],[0xFEB2,0x633],[0xFEB3,0x633],[0xFEB4,0x633],[0xFEB5,0x634],[0xFEB6,0x634],
+    [0xFEB7,0x634],[0xFEB8,0x634],[0xFEB9,0x635],[0xFEBA,0x635],[0xFEBB,0x635],[0xFEBC,0x635],
+    [0xFEBD,0x636],[0xFEBE,0x636],[0xFEBF,0x636],[0xFEC0,0x636],[0xFEC1,0x637],[0xFEC2,0x637],
+    [0xFEC3,0x637],[0xFEC4,0x637],[0xFEC5,0x638],[0xFEC6,0x638],[0xFEC7,0x638],[0xFEC8,0x638],
+    [0xFEC9,0x639],[0xFECA,0x639],[0xFECB,0x639],[0xFECC,0x639],[0xFECD,0x63A],[0xFECE,0x63A],
+    [0xFECF,0x63A],[0xFED0,0x63A],[0xFED1,0x641],[0xFED2,0x641],[0xFED3,0x641],[0xFED4,0x641],
+    [0xFED5,0x642],[0xFED6,0x642],[0xFED7,0x642],[0xFED8,0x642],[0xFED9,0x643],[0xFEDA,0x643],
+    [0xFEDB,0x643],[0xFEDC,0x643],[0xFEDD,0x644],[0xFEDE,0x644],[0xFEDF,0x644],[0xFEE0,0x644],
+    [0xFEE1,0x645],[0xFEE2,0x645],[0xFEE3,0x645],[0xFEE4,0x645],[0xFEE5,0x646],[0xFEE6,0x646],
+    [0xFEE7,0x646],[0xFEE8,0x646],[0xFEE9,0x647],[0xFEEA,0x647],[0xFEEB,0x647],[0xFEEC,0x647],
+    [0xFEED,0x648],[0xFEEE,0x648],[0xFEEF,0x649],[0xFEF0,0x649],[0xFEF1,0x64A],[0xFEF2,0x64A],
+    [0xFEF3,0x64A],[0xFEF4,0x64A],
+    // لا + ألف
+    [0xFEFB,0x644],[0xFEFC,0x644],
+    // همزات
+    [0xFE81,0x622],[0xFE82,0x622],[0xFE83,0x623],[0xFE84,0x623],[0xFE85,0x624],[0xFE86,0x624],
+    [0xFE87,0x625],[0xFE88,0x625],[0xFE89,0x626],[0xFE8A,0x626],[0xFE8B,0x626],[0xFE8C,0x626],
+  ];
+  pairs.forEach(([pres, base]) => { m[pres] = String.fromCharCode(base); });
+  return m;
+})();
+
+// ── تحليل الكلمات بالإحداثيات — نهج مرن ──────────────────────────
+function parsePDFWords(allWords) {
+  const DATE_RE    = /^\d{4}-\d{2}-\d{2}$/;
+  const NUM_RE     = /^\d+(\.\d+)?$/;
+  const KNOWN_EMPS = ["سارة","ساره","أسيل","اسيل","آسيل","جنان","تهاني","تهانى","طيف","روان","حور"];
+  const KNOWN_SUPS = ["رهف","مدير","test","ابراهيم","إبراهيم"];
+
+  const EMP_NORM = {
+    "ساره":"سارة","سارة":"سارة",
+    "اسيل":"أسيل","أسيل":"أسيل","آسيل":"أسيل",
+    "جنان":"جنان","تهانى":"تهاني","تهاني":"تهاني",
+    "طيف":"طيف","روان":"روان","حور":"حور"
+  };
+  const CRIT_NORM = {
+    "الرد على الرسائل":                         "الرد على الرسائل خلال 10 دقائق",
+    "متابعة المحادثات":                         "متابعة المحادثات وعدم ترك محادثة مفتوحة",
+    "التفاعل مع المراجع":                       "التفاعل مع المراجع خلال دقيقة",
+    "الالتزام بالاختصارات":                     "الالتزام بالاختصارات المعتمدة",
+    "عبارة ختامية":                             "عبارة ختامية مهذبة في آخر رد",
+    "إدخال تاريخ":                              "إدخال تاريخ الميلاد بشكل صحيح",
+    "إدخال رقم الهوية":                         "إدخال رقم الهوية بشكل صحيح",
+    "التحقق من وجود ملف":                       "التحقق من وجود ملف للمراجع",
+    "استخدام الصياغة":                          "استخدام الصياغة التعريفية المعتمدة",
+    "إدخال الاسم الرباعي":                      "إدخال الاسم الرباعي بشكل صحيح",
+    "إدخال العنوان":                             "إدخال العنوان بشكل صحيح",
+    "تعويض المواعيد":                           "تعويض المواعيد الملغاة",
+    "تأكيد المواعيد":                           "تأكيد المواعيد مع المراجعين",
+    "تعبئة المواعيد":                           "تعبئة المواعيد في حال توفر موعد بديل",
+    "ترتيب جدول":                               "ترتيب جدول الدكتور",
+    "الرد على جميع المكالمات":                  "الرد على جميع المكالمات الواردة",
+    "تقديم خدمة مكتملة":                        "تقديم خدمة مكتملة ومعالجة الطلب",
+    "استخدام ألفاظ مهنية":                      "استخدام ألفاظ مهنية مناسبة",
+    "إقفال المكالمة":                           "إقفال المكالمة بعبارة ختامية مهذبة",
+  };
+
+  function normCrit(s) {
+    for (const [k,v] of Object.entries(CRIT_NORM)) {
+      if (s.includes(k)) return v;
+    }
+    return s;
+  }
+
+  // ── الخطوة 1: تجميع الكلمات في صفوف (تساهل 5px) ─────────────
+  const rowMap = {};
+  allWords.forEach(w => {
+    const ry = Math.round(w.y / 5) * 5;
+    if (!rowMap[ry]) rowMap[ry] = [];
+    rowMap[ry].push(w);
+  });
+
+  // ── الخطوة 2: لكل صف — ابحث عن تاريخ كنقطة ارتكاز ──────────
+  const records = [];
+  const seen    = new Set();
+
+  const sortedRows = Object.keys(rowMap).sort((a,b) => +a - +b);
+
+  sortedRows.forEach(ry => {
+    const words = rowMap[ry].sort((a,b) => b.x - a.x); // RTL: أعلى x = أقصى يمين
+    const texts = words.map(w => fixArabic(w.str));
+    const full  = texts.join(" ");
+
+    // يجب أن يحتوي السطر على تاريخ
+    const dateMatch = texts.find(t => DATE_RE.test(t));
+    if (!dateMatch) return;
+    const date = dateMatch;
+
+    // ابحث عن الموظفة
+    let emp = "";
+    for (const t of texts) {
+      const fixed = fixArabic(t);
+      if (KNOWN_EMPS.includes(fixed) && !KNOWN_SUPS.includes(fixed)) {
+        emp = EMP_NORM[fixed] || fixed;
+        break;
+      }
+    }
+    if (!emp) return;
+
+    // ابحث عن المعيار — أطول نص عربي ليس تاريخاً وليس رقماً
+    let criterion = "";
+    let maxLen    = 0;
+    texts.forEach(t => {
+      const hasArabic = /[\u0600-\u06FF]/.test(t);
+      if (!hasArabic) return;
+      if (KNOWN_EMPS.includes(t) || KNOWN_SUPS.includes(t)) return;
+      if (t.length > maxLen && t.length > 3) {
+        maxLen    = t.length;
+        criterion = t;
+      }
+    });
+    if (!criterion) return;
+    criterion = normCrit(criterion);
+
+    // ابحث عن الأرقام — خصم النقاط ورقم المخالفة
+    // الأرقام تكون بعد المعيار في الترتيب (أقل x في RTL)
+    const critIdx = words.findIndex(w => fixArabic(w.str) === criterion.split(" ")[0] ||
+                                         full.includes(criterion.split(" ")[0]));
+    const afterCrit = critIdx >= 0
+      ? words.slice(critIdx)
+      : words;
+
+    const nums = afterCrit
+      .map(w => w.str.trim())
+      .filter(s => NUM_RE.test(s))
+      .map(Number);
+
+    const deducted = nums[0] ?? 0;
+    const viol_num = nums[1] ?? 0;
+
+    // موثق؟
+    const img = full.includes("عرض") || full.includes("📎");
+
+    // ملاحظات — أي نص عربي متبقي بعد استخراج الباقي
+    const notesTokens = texts.filter(t => {
+      if (DATE_RE.test(t)) return false;
+      if (NUM_RE.test(t))  return false;
+      if (KNOWN_EMPS.includes(t) || KNOWN_SUPS.includes(t)) return false;
+      if (t === criterion)  return false;
+      if (t.includes("عرض") || t === "📎") return false;
+      if (["رسائل","مشترك","مكالمات","فتح الملف","الرسائل"].includes(t)) return false;
+      return /[\u0600-\u06FF]/.test(t) && t.length > 2;
+    });
+
+    // منع التكرار
+    const key = `${date}|${emp}|${criterion}|${viol_num}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+
+    records.push({
+      date,
+      emp,
+      criterion,
+      deducted,
+      viol_num,
+      img,
+      notes: notesTokens.join(" ").slice(0, 100)
+    });
+  });
+
+  return records;
+}
+
+// ── مطابقة تلقائية للأعمدة (Excel/CSV) ─────────────────────────
+function autoMapAndProceed() {
+  colMapping = {};
+  Object.entries(COL_ALIASES).forEach(([key, aliases]) => {
+    const idx = headers.findIndex(h => aliases.some(a => h.includes(a)));
+    if (idx !== -1) colMapping[key] = idx;
+  });
+  const missing = Object.keys(COL_ALIASES).filter(k => colMapping[k] === undefined);
+  if (missing.length > 0) {
+    showColMap(missing);
+  } else {
+    document.getElementById("colMap").style.display = "none";
+    document.getElementById("generateBtn").disabled = false;
+  }
+}
+
+function showColMap(missing) {
+  const cm = document.getElementById("colMap");
+  const cf = document.getElementById("colMapFields");
+  cf.innerHTML = "";
+  const labels = { date:"التاريخ", emp:"الموظفة", criterion:"المعيار", deducted:"خصم النقاط", viol_num:"رقم المخالفة", img:"رابط الصورة", notes:"الملاحظات" };
+  missing.forEach(key => {
+    const lbl = document.createElement("label");
+    lbl.textContent = labels[key] + ":";
+    const sel = document.createElement("select");
+    sel.id = "map-" + key;
+    sel.innerHTML = '<option value="">— غير محدد —</option>' + headers.map((h,i) => `<option value="${i}">${h}</option>`).join("");
+    cf.appendChild(lbl);
+    cf.appendChild(sel);
+  });
+  cm.style.display = "block";
+  document.getElementById("generateBtn").disabled = false;
+}
+
+// ── توليد التقرير ─────────────────────────────────────────────────
+function generateReport() {
+  // أكمل الخريطة من الحقول اليدوية
+  document.querySelectorAll("[id^='map-']").forEach(sel => {
+    const key = sel.id.replace("map-","");
+    if (sel.value !== "") colMapping[key] = parseInt(sel.value);
+  });
+
+  if (colMapping.emp === undefined || colMapping.criterion === undefined) {
+    const e = document.getElementById("errMsg");
+    e.textContent = "يرجى تحديد عمودَي الموظفة والمعيار على الأقل.";
+    e.style.display = "block"; return;
+  }
+
+  const records = parseRecords();
+  buildReport(records);
+
+  document.getElementById("upload-screen").style.display = "none";
+  document.getElementById("report-screen").style.display = "block";
+  window.scrollTo(0,0);
+}
+
+function col(row, key) {
+  const idx = colMapping[key];
+  return idx !== undefined ? String(row[idx] || "").trim() : "";
+}
+
+function parseRecords() {
+  return rawData.map((row, i) => ({
+    rowIdx:    i + 2,
+    date:      col(row,"date"),
+    emp:       normalizeEmp(col(row,"emp")),
+    criterion: normalizeCrit(col(row,"criterion")),
+    deducted:  parseFloat(col(row,"deducted")) || 0,
+    viol_num:  parseInt(col(row,"viol_num")) || 0,
+    img:       col(row,"img"),
+    notes:     col(row,"notes"),
+    documented: col(row,"img").includes("عرض") || col(row,"img").length > 3,
+  })).filter(r => r.emp && r.criterion);
+}
+
+// ── تطبيع الأسماء والمعايير ──────────────────────────────────────
+const EMP_NORM = {
+  "سارة":"سارة","ساره":"سارة",
+  "أسيل":"أسيل","اسيل":"أسيل","آسيل":"أسيل",
+  "جنان":"جنان",
+  "تهاني":"تهاني","تهانى":"تهاني",
+  "طيف":"طيف",
+  "روان":"روان",
+  "حور":"حور",
+};
+function normalizeEmp(name) {
+  if (!name) return "";
+  const n = name.trim();
+  for (const [k,v] of Object.entries(EMP_NORM)) { if (n.includes(k)) return v; }
+  return n;
+}
+const CRIT_NORM = {
+  "الرد على الرسائل":"الرد على الرسائل خلال 10 دقائق",
+  "الرد خلال":"الرد على الرسائل خلال 10 دقائق",
+  "متابعة المحادثات":"متابعة المحادثات وعدم ترك محادثة مفتوحة",
+  "التفاعل مع المراجع":"التفاعل مع المراجع خلال دقيقة",
+  "الالتزام بالاختصارات":"الالتزام بالاختصارات المعتمدة",
+  "عبارة ختامية":"عبارة ختامية مهذبة في آخر رد",
+  "إدخال تاريخ":"إدخال تاريخ الميلاد بشكل صحيح",
+  "إدخال رقم الهوية":"إدخال رقم الهوية بشكل صحيح",
+  "التحقق من وجود ملف":"التحقق من وجود ملف للمراجع",
+};
+function normalizeCrit(c) {
+  if (!c) return c;
+  for (const [k,v] of Object.entries(CRIT_NORM)) { if (c.includes(k)) return v; }
+  return c;
+}
+
+// ── كشف التكرارات ────────────────────────────────────────────────
+function findDuplicates(records) {
+  const dups = [];
+  const seen = {};
+  records.forEach((r,i) => {
+    const key = `${r.emp}|${r.date}|r.criterion}|${r.viol_num}`;
+    if (seen[key] !== undefined) {
+      dups.push({ idx: i, orig: seen[key], record: r });
+    } else {
+      seen[key] = i;
+    }
+  });
+  return dups;
+}
+
+// ── بناء التقرير ─────────────────────────────────────────────────
+function buildReport(records) {
+  const dups = findDuplicates(records);
+  const dupIndices = new Set(dups.map(d => d.idx));
+  const clean = records.filter((_,i) => !dupIndices.has(i));
+
+  // تواريخ
+  const dates = clean.map(r => r.date).filter(Boolean).sort();
+  const period = dates.length ? `${dates[0]} — ${dates[dates.length-1]}` : "غير محدد";
+  document.getElementById("reportMeta").textContent =
+    `الفترة: ${period}  |  إجمالي السجلات: ${records.length}  |  بعد حذف ${dups.length} تكرار`;
+
+  // KPIs
+  const totalViols  = clean.length;
+  const totalDeduct = clean.reduce((s,r) => s + r.deducted, 0);
+  const emps        = [...new Set(clean.map(r => r.emp))];
+
+  // أعلى رقم مخالفة لكل موظفة لكل معيار
+  const empCritMax = {};
+  clean.forEach(r => {
+    if (!empCritMax[r.emp]) empCritMax[r.emp] = {};
+    if (!empCritMax[r.emp][r.criterion] || r.viol_num > empCritMax[r.emp][r.criterion].max) {
+      empCritMax[r.emp][r.criterion] = { max: r.viol_num, criterion: r.criterion };
+    }
+  });
+
+  let written = 0, verbal = 0, none = 0;
+  const empLevels = {};
+  emps.forEach(emp => {
+    const crits = empCritMax[emp] || {};
+    const maxVN = Math.max(0, ...Object.values(crits).map(c => c.max));
+    const triggerCrit = Object.values(crits).find(c => c.max === maxVN)?.criterion || "—";
+    let level = "لا إجراء بعد";
+    if (maxVN >= 5) { level = "إنذار كتابي"; written++; }
+    else if (maxVN === 4) { level = "إنذار شفهي"; verbal++; }
+    else none++;
+    empLevels[emp] = { level, maxVN, triggerCrit };
+  });
+
+  // KPI grid
+  document.getElementById("kpiGrid").innerHTML = `
+    <div class="kpi red"><div class="kv">${totalViols}</div><div class="kl">إجمالي المخالفات</div></div>
+    <div class="kpi purple"><div class="kv">${totalDeduct}</div><div class="kl">إجمالي الخصم (نقطة)</div></div>
+    <div class="kpi amber"><div class="kv">${written + verbal}</div><div class="kl">يستوجبن إجراء تأديبي</div></div>
+    <div class="kpi green"><div class="kv">${none}</div><div class="kl">لا إجراء بعد</div></div>
+  `;
+
+  // تنبيهات
+  let alerts = "";
+  if (dups.length > 0) {
+    alerts += `<div class="alert-box alert-amber">تكرارات محذوفة تلقائياً: ${dups.length} سجل — يمكن مراجعتها في الأسفل</div>`;
+  }
+  const undocCount = clean.filter(r => !r.documented && r.deducted > 0).length;
+  if (undocCount > 0) {
+    alerts += `<div class="alert-box alert-blue">مخالفات غير موثقة بصورة: ${undocCount} سجل</div>`;
+  }
+  document.getElementById("alertsSection").innerHTML = alerts;
+
+  // جدول التصنيف التأديبي
+  const sorted = emps.sort((a,b) => (empLevels[b]?.maxVN||0) - (empLevels[a]?.maxVN||0));
+  let discRows = sorted.map(emp => {
+    const info   = empLevels[emp];
+    const deduct = clean.filter(r => r.emp === emp).reduce((s,r) => s + r.deducted, 0);
+    const badge  = info.level === "إنذار كتابي"
+      ? '<span class="badge bw">إنذار كتابي</span>'
+      : info.level === "إنذار شفهي"
+      ? '<span class="badge bv">إنذار شفهي</span>'
+      : '<span class="badge bo">لا إجراء بعد</span>';
+    const numColor = info.maxVN >= 5 ? "num-red" : info.maxVN === 4 ? "num-amber" : "num-green";
+    return `<tr>
+      <td class="emp-name">${emp}</td>
+      <td>${badge}</td>
+      <td>${info.triggerCrit}</td>
+      <td class="${numColor}" style="text-align:center">${info.maxVN}</td>
+      <td style="text-align:center">${deduct}</td>
+    </tr>`;
+  }).join("");
+  const totalD = clean.reduce((s,r) => s + r.deducted, 0);
+  discRows += `<tr style="background:#F5F0FA;font-weight:700"><td colspan="4">الإجمالي</td><td style="text-align:center">${totalD}</td></tr>`;
+
+  document.getElementById("discSection").innerHTML = `
+    <div class="card">
+      <div class="card-title"><span class="num">١</span> التصنيف التأديبي</div>
+      <p style="font-size:12px;color:#888;margin-bottom:10px">رقم المخالفة = عداد تراكمي لكل موظفة لكل معيار | 4 = إنذار شفهي | 5 = إنذار كتابي</p>
+      <table>
+        <thead><tr><th>الموظفة</th><th>الإجراء</th><th>المعيار المُفعِّل</th><th style="text-align:center">أعلى رقم</th><th style="text-align:center">إجمالي الخصم</th></tr></thead>
+        <tbody>${discRows}</tbody>
+      </table>
+    </div>`;
+
+  // تفصيل لكل موظفة
+  let detailRows = "";
+  sorted.forEach(emp => {
+    const crits = empCritMax[emp] || {};
+    Object.entries(crits).sort((a,b) => b[1].max - a[1].max).forEach(([crit, info], ci) => {
+      const empCell = ci === 0
+        ? `<td rowspan="${Object.keys(crits).length}" class="emp-name" style="vertical-align:top;padding-top:10px">${emp}</td>`
+        : "";
+      const docCount   = clean.filter(r => r.emp === emp && r.criterion === crit && r.documented && r.deducted > 0).length;
+      const undocCount = clean.filter(r => r.emp === emp && r.criterion === crit && !r.documented && r.deducted > 0).length;
+      const numColor   = info.max >= 5 ? "num-red" : info.max === 4 ? "num-amber" : "";
+      const warn       = info.max >= 5
+        ? '<span class="badge bw" style="font-size:10px">كتابي</span>'
+        : info.max === 4
+        ? '<span class="badge bv" style="font-size:10px">شفهي</span>'
+        : "—";
+      detailRows += `<tr>
+        ${empCell}
+        <td>${crit}</td>
+        <td class="${numColor}" style="text-align:center;font-weight:700">${info.max}</td>
+        <td style="text-align:center">${warn}</td>
+        <td style="text-align:center">${docCount}</td>
+        <td style="text-align:center;${undocCount > 0 ? 'color:var(--red);font-weight:700':''}">${undocCount}</td>
+      </tr>`;
+    });
+  });
+
+  document.getElementById("detailSection").innerHTML = `
+    <div class="card">
+      <div class="card-title"><span class="num">٢</span> تفصيل المخالفات لكل موظفة</div>
+      <p style="font-size:12px;color:var(--red);margin-bottom:10px">الأرقام الحمراء في عمود "غير موثق" = مخالفات بدون رابط صورة</p>
+      <table class="striped">
+        <thead><tr><th>الموظفة</th><th>المعيار</th><th style="text-align:center">أعلى رقم</th><th style="text-align:center">الإنذار</th><th style="text-align:center">موثق</th><th style="text-align:center">غير موثق</th></tr></thead>
+        <tbody>${detailRows}</tbody>
+      </table>
+    </div>`;
+
+  // ترتيب المعايير
+  const critCounts = {};
+  clean.forEach(r => {
+    if (r.deducted > 0) critCounts[r.criterion] = (critCounts[r.criterion] || 0) + 1;
+  });
+  const critSorted = Object.entries(critCounts).sort((a,b) => b[1] - a[1]);
+  const maxCount   = critSorted[0]?.[1] || 1;
+  const barColors  = ["#C62828","#E65100","#E65100","#1565C0","#888","#888","#AAA","#AAA"];
+  const critBars   = critSorted.map(([crit, cnt], i) => `
+    <div class="bar-row">
+      <div class="bar-lbl">${crit}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${(cnt/maxCount*100).toFixed(0)}%;background:${barColors[i]||'#AAA'}"></div></div>
+      <div class="bar-num">${cnt}</div>
+      <div class="bar-pct">${(cnt/totalViols*100).toFixed(1)}%</div>
+    </div>`).join("");
+
+  document.getElementById("critSection").innerHTML = `
+    <div class="card">
+      <div class="card-title"><span class="num">٣</span> أكثر المعايير مخالفةً</div>
+      ${critBars}
+    </div>`;
+
+  // قسم التكرارات
+  if (dups.length > 0) {
+    let dupRows = dups.map(d => `
+      <tr>
+        <td>${d.record.emp}</td>
+        <td>${d.record.date}</td>
+        <td>${d.record.criterion}</td>
+        <td style="text-align:center">${d.record.viol_num}</td>
+        <td style="text-align:center;color:var(--red);font-weight:700">${d.record.deducted}</td>
+        <td style="font-size:11px;color:#888">صف ${d.record.rowIdx} — مكرر من صف ${records[d.orig].rowIdx}</td>
+      </tr>`).join("");
+    document.getElementById("dupSection").innerHTML = `
+      <div class="card">
+        <div class="card-title"><span class="num">٤</span> التكرارات المحذوفة تلقائياً</div>
+        <table>
+          <thead><tr><th>الموظفة</th><th>التاريخ</th><th>المعيار</th><th style="text-align:center">رقم المخالفة</th><th style="text-align:center">الخصم المحذوف</th><th>السبب</th></tr></thead>
+          <tbody>${dupRows}</tbody>
+        </table>
+      </div>`;
+  }
+}
+
+function toggleDuplicates() {
+  const sec = document.getElementById("dupSection");
+  duplicatesVisible = !duplicatesVisible;
+  sec.style.display = duplicatesVisible ? "block" : "none";
+}
+
+function exportPDF() {
+  const title = "تقرير_جودة_كول_سنتر_" + new Date().toISOString().slice(0,10);
+  document.title = title;
+  window.print();
+}
+function resetReport() {
+  document.getElementById("upload-screen").style.display = "flex";
+  document.getElementById("report-screen").style.display = "none";
+  document.getElementById("fileInput").value = "";
+  document.getElementById("colMap").style.display = "none";
+  document.getElementById("generateBtn").disabled = true;
+  rawData = []; headers = []; colMapping = {};
+}
+</script>
+</body>
+</html>
